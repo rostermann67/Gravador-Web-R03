@@ -1,0 +1,18 @@
+{
+  "name": "SENS Platform",
+  "version": "SENS NEXT Rev.03U-CATALOGO2.18 · BUFFER-R03",
+  "new_install_prompt_erase": true,
+  "new_install_improv_wait_time": 0,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [
+        {
+          "path": "firmware-buffer-r03/diagnostico/firmware.ino.bin",
+          "offset": 65536
+        }
+      ],
+      "improv": true
+    }
+  ]
+}

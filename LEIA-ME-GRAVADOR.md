@@ -1,39 +1,40 @@
-# SENS Catálogo 2.18 — Gravador Web R02 / BUFFER-R02
+# Catálogo 2.18 — Gravador Web R03 / BUFFER-R03
 
-Versão de teste publicada em 10/12/2026. Usa a base do Gravador Web R01 de 08/12/2026, mantendo o catálogo completo e os firmwares do Supervisório R5 e R4.
-
-A publicação original de referência permanece em https://github.com/rostermann67/SENS-INSTALLER-CATALOGO2_18 . Esta correção está sendo validada no T8100 antes de uma adoção mais ampla.
+Correção da recuperação com `POST 302` e `BATCH_ACK_PENDENTE`, mantendo o catálogo e os perfis Supervisório R5/R4 da publicação original.
 
 ## Atualizar o T8100
 
-1. Abra este gravador em Chrome/Edge com Web Serial e confira **Gravador Web R02 / Recuperação do buffer** no cabeçalho.
-2. Na Etapa 2, use **ATUALIZAR — PRESERVAR DADOS**, do firmware normal.
-3. Mantenha **Erase device desmarcado**. Não use DO ZERO, RECUPERAR BOOT ou reset de identidade para tratar buffer cheio.
-4. Reinicie e acompanhe `BUFFER RECUPERACAO` e a quantidade de pendentes no monitor.
+1. Recarregue o gravador com Ctrl+F5 e confira **Gravador Web R03**.
+2. Use **ATUALIZAR — PRESERVAR DADOS**, do firmware normal, com **Erase device desmarcado**.
+3. Reinicie e acompanhe `BUFFER RECUPERACAO INDIVIDUAL: confirmados=... | pendentes=...` no monitor.
 
-Se a identidade, a URL, o Wi-Fi e os sensores continuam corretos, a atualização não exige regravar a Etapa 3. O pacote grava uma aplicação nova mantendo NVS e LittleFS. Os binários novos ficam em `firmware-buffer-r02/`, com manifestos novos para evitar cache de versões anteriores.
+Não use DO ZERO, limpeza do buffer ou reset de identidade para recuperar a fila. Se a configuração permanece correta, não é necessário regravar a Etapa 3.
 
-## Perfis mantidos
+A fila pode diminuir antes de a aplicação voltar a preservar novos pacotes: o journal registra as confirmações primeiro; a compactação libera o espaço físico quando já pode criar uma cópia verificada. Nesse período, a linha Principal pode ainda mostrar o erro local `-11` do pacote atual. O indicador da recuperação é a redução dos pendentes nos logs históricos.
 
-- **Normal M79:** catálogo e Supervisório R4, com a Saída 1 em GPIO26, condicionada ao vínculo, regra e disponibilidade do pino.
-- **R5 ativo alto / baixo:** quatro relés em GPIO26, GPIO25, GPIO27 e GPIO14; informes das quatro saídas em lote. Requer receptor R01.6 ou posterior, como a publicação original.
-- **R4 ativo alto / baixo:** os mesmos quatro GPIOs, com informes individuais e HTTPS coordenado.
-- **Diagnóstico de aquisição:** catálogo sem Supervisório, também com correção do buffer. Não controla relés.
+## Correções
 
-O pino indisponível por conflito com sensor continua sendo recusado. Um perfil de relés ativo alto não equivale ao ativo baixo: escolha o correspondente ao módulo usado.
+- Na R02, a recuperação por lotes não tentava os registros históricos individualmente quando não havia ACK de lote. A R03 usa o caminho GET individual original da Platform, conservando a query e exigindo o ACK de cada pacote antes da remoção.
+- Depois de um lote não confirmado, o firmware aguarda 60 segundos antes de sondar novamente o POST. Enquanto isso, pode continuar a recuperação individual. Não transforma `BATCH_ACK_PENDENTE` ou HTTP 200 em confirmação.
+- A conferência do ACK individual usa Serial, Epoch e Seq **do registro transmitido**, incluindo históricos, e não a identidade atual como substituta.
+- A consulta do ACK de lote usa o serial do primeiro registro efetivamente incluído no lote. Nenhum serial armazenado é reescrito.
+- A R16.14 pode retornar `ACK_BATCH|CONFIRMED=...|STORED=...|DUP=...|INTERVAL=...`, sem `SKIPPED`. A R03 aceita essa forma apenas se todos os registros esperados estiverem contabilizados como gravados ou duplicados. Se `SKIPPED` estiver presente, continua exigindo zero e rejeitando valores inválidos/duplicados.
+- O log mostra também a resposta obtida do POST via ContentService, para não ocultar um eventual erro da Platform atrás de uma consulta pendente.
 
-## Correção
+O motivo interno de o endpoint real retornar pendente não foi confirmado pela leitura da planilha em produção; foram analisados o print e o código R16.14 disponível. A correção fornece uma rota alternativa já suportada pela Platform, sem apagar dados nem exigir alteração do script para instalar o firmware.
 
-A fila cheia não bloqueia mais a sua própria recuperação. O firmware tenta drenar até quatro lotes históricos por ciclo, respeitando o orçamento de tempo existente, **antes de fechar uma nova janela de medição e fora do bloqueio de aquisição**. Isso mantém a aquisição concorrente e a lógica de controle do Supervisório.
+## Perfis preservados
 
-A confirmação de vazão/volume continua ocorrendo após preservar o pacote. A correção não usa o envio direto de uma janela não preservada da entrega anterior Rev.03S: foi adaptada à aquisição e às janelas da base atual. Se ainda não couber um pacote novo, informa `NAO PRESERVADO` e volta a tentar recuperar o histórico no próximo ciclo.
+Normal M79: Supervisório R4 com Saída 1 em GPIO26, condicionado ao vínculo, à regra e à disponibilidade do pino. R5 e R4 de quatro relés: GPIO26, GPIO25, GPIO27 e GPIO14, com versões ativo alto e ativo baixo. R5 mantém informes em lote e exige receptor R01.6 ou posterior; R4 mantém informes individuais. Diagnóstico continua sem controle de relés.
 
-ACKs são registrados em um pequeno journal, permitindo avançar na fila sem exigir espaço imediato para uma segunda cópia de quase 1,2 MB. A compactação só troca o arquivo depois de verificar a cópia; a fila original é mantida se houver falha. A montagem não formata uma partição que contém dados; inicialização automática só é permitida se toda a partição estiver apagada.
+Aquisição em segundo plano, sensores, calibrações, janelas de vazão/volume, regras e TLS do Supervisório são mantidos. A recuperação ocorre fora do bloqueio de aquisição. A opção PRESERVAR grava apenas a aplicação, mantendo NVS/LittleFS; não muda nome, ID, Epoch, sequência ou Wi-Fi.
 
-Não há descarte automático dos registros antigos. Sem comunicação e sem espaço, novas medições podem deixar de ser preservadas, o que aparece no monitor. Um buffer finito não evita perdas em uma interrupção indefinida. A correção também não recria horários de registros antigos com `timestamp=null`/NTP não sincronizado.
+## Validação e limites
 
-## Verificação
+A simulação usa as funções reais de POST, consulta de ACK, envio GET, replay, recuperação e envio normal, com HTTP e LittleFS simulados. Reproduz a R02 sem reduzir a fila; na R03, confirma drenagem e retomada do envio atual. Inclui POST já gravado com recibo perdido, ACK de outra identidade, resposta genérica OK, falha de rede, formato legado R16.14 e horário histórico ausente.
 
-As seis variantes foram compiladas para ESP32 clássico de 4 MB, DIO 80 MHz, `no_ota`, com Arduino ESP32 3.3.12. Foram conferidos tabela de partições, GPIOs nos ELFs, polaridades dos relés, fontes efetivamente compiladas, recuperação de fila cheia, falhas locais, persistência de ACK, validador rigoroso do protocolo atual e abertura da interface no Chromium.
+As seis variantes são compiladas para ESP32 clássico de 4 MB, DIO 80 MHz e partições `no_ota`, com core ESP32 Arduino 3.3.12. GPIOs e polaridades são conferidos nos ELFs. Não houve flash USB, ESP32 físico ou acionamento de cargas nestes testes. A recuperação do equipamento real precisa ser acompanhada.
 
-Não houve gravação USB em ESP32 físico nem acionamento de relés nesta validação. O teste em bancada continua necessário. Não retorne a um firmware que ignora o journal enquanto houver recuperação pendente.
+Sem espaço e sem ACK, novas medições podem deixar de ser preservadas; nenhum buffer finito evita perdas em uma interrupção indefinida. A atualização não recupera medições que nunca foram armazenadas e não inventa timestamps para registros `UNSYNCED`.
+
+A referência original permanece em https://github.com/rostermann67/SENS-INSTALLER-CATALOGO2_18 . A versão R02 anterior fica preservada na branch `backup/pre-buffer-r03` deste gravador de teste.

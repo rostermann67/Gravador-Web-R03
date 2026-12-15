@@ -1,0 +1,30 @@
+{
+  "name": "SENS Supervisório R5 · 4 relés",
+  "version": "CATÁLOGO2.18 · Lote de saídas R5 · ativo alto · BUFFER-R03",
+  "new_install_prompt_erase": true,
+  "new_install_improv_wait_time": 0,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [
+        {
+          "path": "firmware-buffer-r03/common/firmware.ino.bootloader.bin",
+          "offset": 4096
+        },
+        {
+          "path": "firmware-buffer-r03/common/firmware.ino.partitions.bin",
+          "offset": 32768
+        },
+        {
+          "path": "firmware-buffer-r03/common/boot_app0.bin",
+          "offset": 57344
+        },
+        {
+          "path": "firmware-buffer-r03/r5-high/firmware.ino.bin",
+          "offset": 65536
+        }
+      ],
+      "improv": true
+    }
+  ]
+}
